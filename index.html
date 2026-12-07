@@ -1,13 +1,20 @@
 <!DOCTYPE html>
+<!-- A linha acima declara que o documento é HTML5. Tem de ser a PRIMEIRA linha: sem isso (ou com algo antes) o browser entra em "quirks mode" e renderiza como nos anos 90. -->
 
+<!-- Raiz do documento. lang="pt" diz o idioma: ajuda leitores de ecrã e a tradução automática. -->
 <html lang="pt">
+<!-- Cabeçalho: informação sobre a página que não aparece no corpo. -->
 <head>
+  <!-- charset="UTF-8": codificação de caracteres, para acentos e ç aparecerem bem. -->
   <meta charset="UTF-8">
+  <!-- viewport: width=device-width usa a largura real do ecrã; initial-scale=1.0 = sem zoom. Necessário para telemóveis. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Liga o ficheiro de estilos. rel="stylesheet" = tipo de ligação; href = caminho do ficheiro. -->
   <link rel="stylesheet" href="style.css">
+  <!-- Título que aparece no separador do browser. -->
   <title>CRM JEtur — Aula 1</title>
 </head>
+<!-- Corpo: tudo o que é visível. -->
 <body>
   <!-- <main> = conteúdo principal; class="container" é o gancho do CSS que centra e limita a largura. -->
   <main class="container">
@@ -64,7 +71,35 @@
     </section>
   </main>
 
+  <!-- <dialog> = janela de diálogo nativa do HTML. Fica escondida até o JS chamar showModal(); aí abre por cima da página, com o resto escurecido. id="dlg-editar" é como o JS a encontra; class="cartao" reaproveita o aspeto de cartão do CSS (fundo branco, borda, cantos redondos). -->
+  <dialog id="dlg-editar" class="cartao">
+    <!-- Formulário da edição. É outro <form>, separado do de "Novo cliente"; id="form-editar" permite ao JS ouvir o seu envio (evento "submit"). -->
+    <form id="form-editar">
+      <!-- Título da janela. -->
+      <h2>Editar cliente</h2>
+      <!-- Contentor que o CSS (.grelha) transforma numa grelha de colunas para os campos. -->
+      <div class="grelha">
+        <!-- id="e-nome": o prefixo "e-" (editar) evita repetir o id "nome" do outro formulário (um id tem de ser único na página). O JS preenche este campo com o nome atual do cliente. -->
+        <label>Nome *<input id="e-nome"></label>
+        <!-- Campo do contacto (telefone), obrigatório (*). -->
+        <label>Contacto *<input id="e-contacto"></label>
+        <!-- type="email": o browser valida o formato do email ao guardar. -->
+        <label>Email<input id="e-email" type="email"></label>
+        <!-- Nome de quem atende o cliente. -->
+        <label>Funcionário(a)<input id="e-funcionario"></label>
+        <!-- type="number" só aceita números; min="0" impede valores negativos. -->
+        <label>Valor estimado (Kz)<input id="e-valor" type="number" min="0"></label>
+      </div>
+      <!-- type="submit": ao clicar, dispara o evento "submit" do formulário (ouvido no script.js), que envia as alterações ao servidor. -->
+      <button type="submit">Guardar</button>
+      <!-- type="button" é essencial: sem isto, um botão dentro de um <form> seria "submit" por defeito e enviaria o formulário em vez de só cancelar. -->
+      <button type="button" id="e-cancelar">Cancelar</button>
+      <!-- Parágrafo vazio onde o JS escreve mensagens de erro vindas do servidor. -->
+      <p id="e-mensagem"></p>
+    </form>
+  </dialog>
+
   <!-- Carrega o JavaScript no fim do body, para os elementos acima já existirem quando o script correr. -->
-  <script src="script.js"></script>
+  <script src="script2.js"></script>
 </body>
 </html>
