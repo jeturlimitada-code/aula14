@@ -77,7 +77,7 @@ async function carregarClientes() {
     const clientes = await res.json();
 
     // Esvazia o corpo da tabela, para não duplicar linhas antigas.
-    tabela.innerHTML = "";
+     tabela.innerHTML = "";
     // Se a lista vier vazia...
     if (clientes.length === 0) {
       // ...mostra uma linha única. colspan="7" faz a célula ocupar as 7 colunas.
@@ -111,9 +111,11 @@ function linhaCliente(c) {
   const cor = ETAPAS[c.status]?.cor || "#6b7280";
 
   // Define o HTML interior da linha: uma <td> por coluna, pela mesma ordem do cabeçalho.
+  // NOVO: o nome agora está dentro de um link <a class="ver" href="#">. href="#" faz o texto
+  // parecer clicável; class="ver" é o "gancho" que o JS usa (querySelector) e o CSS usa para dar estilo.
   tr.innerHTML = `
-    <td>${c.nomeCliente}</td>
-    <td>${c.contacto}</td>
+    <td><a href="#" class="ver">${c.nomeCliente}</a></td>
+    <td><a href="#" class="ver">${c.contacto}</a></td>
     <td><select class="etapa" style="color:${cor}; border-color:${cor}">${opcoes}</select></td>
     <td>${c.funcionario || "—"}</td>
     <td class="num">${fmtKz(c.valorEstimado)}</td>
@@ -127,6 +129,20 @@ function linhaCliente(c) {
   // No "click" do botão, chama apagarCliente com o cliente desta linha. A seta sem parâmetros
   // () => ... só corre quando o clique acontece.
   tr.querySelector(".apagar").addEventListener("click", () => apagarCliente(c));
+  // querySelectorAll(seletor_css) — 1 argumento: um seletor CSS. Ao contrário de querySelector,
+  // devolve TODOS os elementos que correspondem (aqui, o nome e o contacto, ambos com class="ver").
+  // forEach(funcao) executa a função uma vez por elemento; "ver" é o parâmetro que recebe cada um.
+  tr.querySelectorAll(".ver").forEach((ver) => {
+    // Ouve o clique neste elemento. addEventListener("click", funcao): a função de seta recebe e
+    // (o objecto do evento, com informação sobre o clique).
+    ver.addEventListener("click", (e) => {
+      // preventDefault() cancela o comportamento normal do link: sem isto, href="#" faria a página
+      // saltar para o topo e mudaria o endereço para ...#.
+      e.preventDefault();
+      // Abre a janela de edição, passando c: o objecto do cliente desta linha (com todos os dados).
+      abrirEdicao(c);
+    });
+  });
   // Devolve a linha pronta, para carregarClientes a inserir na tabela.
   return tr;
 }
@@ -220,6 +236,94 @@ async function apagarCliente(c) {
   // Actualiza a tabela, já sem o cliente apagado.
   carregarClientes();
 }
+
+
+// ── EDITAR (janela ao clicar no nome) ────────────────────────────────
+// Referência à janela <dialog>. Guardada numa constante para a usar em várias funções.
+const dlg = document.getElementById("dlg-editar");
+// Referência ao formulário que está dentro da janela.
+const formEditar = document.getElementById("form-editar");
+// let (e não const) porque o valor muda a cada edição. Guarda o id do cliente em edição;
+// null = ninguém. Precisamos dele ao guardar, para dizer ao servidor QUAL cliente alterar.
+let idEmEdicao = null;
+
+// Abre a janela já preenchida. Parâmetro c = objecto do cliente clicado:
+// { id, nomeCliente, contacto, email, funcionario, valorEstimado, ... }.
+function abrirEdicao(c) {
+  // Memoriza o id deste cliente para o usar quando o utilizador clicar em Guardar.
+  idEmEdicao = c.id;
+  // .value = o texto de um <input>. Aqui escrevemos nele o nome atual, para o utilizador o poder editar.
+  document.getElementById("e-nome").value = c.nomeCliente;
+  // Preenche o contacto atual.
+  document.getElementById("e-contacto").value = c.contacto;
+  // Preenche o email atual (o backend já devolve "" se não houver).
+  document.getElementById("e-email").value = c.email;
+  // Preenche o funcionário atual.
+  document.getElementById("e-funcionario").value = c.funcionario;
+  // Preenche o valor estimado atual (número).
+  document.getElementById("e-valor").value = c.valorEstimado;
+  // Limpa o texto de erro de uma edição anterior.
+  document.getElementById("e-mensagem").textContent = "";
+  // showModal() não recebe argumentos. Abre a janela por cima da página (modal: o resto fica
+  // bloqueado e escurecido) e permite fechar com a tecla Esc.
+  dlg.showModal();
+}
+
+// Botão Cancelar: ao clicar, close() (sem argumentos) fecha a janela sem guardar nada.
+// A seta sem parâmetros () => ... só corre quando o clique acontece.
+document.getElementById("e-cancelar").addEventListener("click", () => dlg.close());
+
+// "submit" dispara ao clicar em Guardar (ou carregar Enter num campo). async para podermos usar
+// await. evento = objecto do evento de envio.
+formEditar.addEventListener("submit", async (evento) => {
+  // Impede o envio normal do formulário (que recarregaria a página).
+  evento.preventDefault();
+  // try/catch: se a rede falhar, salta para o catch em vez de partir o programa.
+  try {
+    // fetch(url, opcoes) — 1.º argumento: endereço com o id do cliente em edição
+    // (ex.: .../api/clientes/7). 2.º: objecto de opções do pedido.
+    const res = await fetch(`${API}/api/clientes/${idEmEdicao}`, {
+      // PUT = atualizar um registo que já existe.
+      method: "PUT",
+      // Avisa o servidor de que o corpo é JSON, para o express.json() o conseguir ler.
+      headers: { "Content-Type": "application/json" },
+      // body = dados enviados. JSON.stringify(objecto) converte o objecto em texto JSON.
+      body: JSON.stringify({
+        // Lê o que está agora no campo; trim() retira espaços do início e do fim.
+        nomeCliente: document.getElementById("e-nome").value.trim(),
+        // Contacto editado.
+        contacto: document.getElementById("e-contacto").value.trim(),
+        // Email editado.
+        email: document.getElementById("e-email").value.trim(),
+        // Funcionário editado.
+        funcionario: document.getElementById("e-funcionario").value.trim(),
+        // Sem trim(): o campo é type="number"; o backend converte com Number().
+        valorEstimado: document.getElementById("e-valor").value,
+      }),
+    });
+    // res.ok é false se o código HTTP não for 2xx (ex.: 404 se o cliente já foi apagado).
+    if (!res.ok) {
+      // Guarda o parágrafo de mensagens numa variável curta (m) para o usar duas vezes.
+      const m = document.getElementById("e-mensagem");
+      // Mostra o erro enviado pelo servidor (res.json() lê o corpo; .erro é o texto).
+      m.textContent = (await res.json()).erro;
+      // A classe "erro" pinta o texto de vermelho (ver style.css).
+      m.className = "erro";
+      // Sai sem fechar a janela: o utilizador pode corrigir e tentar de novo.
+      return;
+    }
+    // Sucesso: fecha a janela.
+    dlg.close();
+    // Recarrega a tabela para mostrar os dados novos.
+    carregarClientes();
+  // Se o fetch falhar (servidor desligado, sem rede), e guarda o erro (aqui não é usado).
+  } catch (e) {
+    // Informa o utilizador dentro da própria janela.
+    document.getElementById("e-mensagem").textContent = "Não foi possível ligar ao servidor.";
+    // Pinta de vermelho.
+    document.getElementById("e-mensagem").className = "erro";
+  }
+});
 
 
 // Chamada inicial: ao abrir a página, carrega e mostra os clientes.
